@@ -951,7 +951,7 @@ function DashJeune(p) {
       return o.id===modal.obj.id ? Object.assign({},o,{statut:"attente_valid",commentaireJeune:msgJeune}) : o;
     });});
     p.notify("✋ Objectif soumis à validation !", "info");
-    apiPost("/api/log", {action:"demande_validation", details:modal.obj.titre+" — "+u.prenom+" "+u.nom});
+    apiPost("/api/log", {action:"demande_validation", details:"👤 "+u.prenom+" "+u.nom+" · "+modal.obj.titre});
     setModal(null);
   }
   function ajouterCommentaire(obj) { setModal({type:"comment",obj:obj}); setMsgJeune(obj.commentaireJeune||""); }
@@ -2713,8 +2713,7 @@ function JournalPanel(p) {
                   <span style={{fontSize:11,color:T.tx3,marginLeft:"auto"}}>{fmtTs(e.ts)}</span>
                 </div>
                 {e.details && (
-                  <div style={{fontSize:12,color:T.tx2,marginTop:4,overflow:"hidden",
-                    textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{e.details}</div>
+                  <div style={{fontSize:12,color:T.tx2,marginTop:4}}>{e.details}</div>
                 )}
               </div>
             </div>
@@ -2813,13 +2812,13 @@ function InterfacePro(p) {
     p.setObjectifs(function(prev){return [...prev,n];});
     setModal(null);
     nf("✅ Objectif créé pour "+j.prenom,"success");
-    apiPost("/api/log", {action:"création_objectif", details:n.titre+" — "+j.prenom+" "+(j.nom||"")});
+    apiPost("/api/log", {action:"création_objectif", details:"👤 "+j.prenom+" "+(j.nom||"")+" · "+n.titre});
     setFObj({titre:"",cat:"scol",pts:20,dateEch:"",jeuneId:selJ?selJ.id:"",noteEdu:"",cps:[]});
   }
   function _logObj(action, id) {
     var obj = p.objectifs.find(function(o){return o.id===id;});
     var j   = obj ? jeunes.find(function(x){return x.id===obj.jeuneId;}) : null;
-    var details = (obj?obj.titre:"?") + " — " + (j?j.prenom+" "+j.nom:"?");
+    var details = "👤 "+(j?j.prenom+" "+j.nom:"?")+" · "+( obj?obj.titre:"?");
     apiPost("/api/log", {action:action, details:details});
   }
   function validerObj(id,note) {
