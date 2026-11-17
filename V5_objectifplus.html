@@ -3203,6 +3203,38 @@ function InterfacePro(p) {
             })}
           </Card>}
 
+          {/* Historique des échanges */}
+          {(function(){
+            var allEchHist = p.echanges.filter(function(e){return e.statut!=="demande"&&jeunes.find(function(j){return j.id===e.jeuneId;});});
+            var echTri = [].concat(allEchHist).sort(function(a,b){return (b.id||0)-(a.id||0);});
+            if(echTri.length===0) return null;
+            return <Card style={{marginBottom:16,borderColor:T.teal+"55",background:T.teal+"08"}}>
+              <div style={{fontSize:14,fontWeight:700,marginBottom:12,color:T.tealL}}>📜 Historique des récompenses — {echTri.length}</div>
+              {echTri.map(function(e){
+                var j=jeunes.find(function(x){return x.id===e.jeuneId;});
+                var r=p.recompenses.find(function(x){return x.id===e.recompenseId;});
+                if(!j||!r) return null;
+                var struct=p.structures.find(function(s){return s.id===j.structureId;});
+                var valideur=e.validePar?p.users.find(function(x){return x.id===e.validePar;}):null;
+                return <div key={e.id} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 0",borderBottom:"1px solid "+T.brd}}>
+                  <span style={{fontSize:24}}>{r.ico}</span>
+                  <div style={{flex:1,minWidth:0}}>
+                    <div style={{fontSize:14,fontWeight:700}}>{r.titre}</div>
+                    <div style={{fontSize:12,color:T.tx2}}>
+                      {j.avatar} {j.prenom} {j.nom||""}
+                      {struct&&<span style={{color:T.tx3}}> · {struct.emoji} {struct.nom}</span>}
+                      {" · "}{e.date}
+                      {valideur&&<span style={{color:T.tx3}}> · accordé par {valideur.prenom}</span>}
+                    </div>
+                  </div>
+                  <Pill c={T.yellow}>{r.cout} pts</Pill>
+                  {e.statut==="accordee"&&<Pill c={T.green}>✅ Accordée</Pill>}
+                  {e.statut==="refusee"&&<Pill c={T.red}>❌ Refusée</Pill>}
+                </div>;
+              })}
+            </Card>;
+          })()}
+
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(220px,1fr))",gap:12}}>
             {myRecs.map(function(r){
               var cr=p.users.find(function(x){return x.id===r.creePar;});
