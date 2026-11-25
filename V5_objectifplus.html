@@ -3948,10 +3948,26 @@ function App() {
           structureId: sid
         });
       });
+      var normObjectifs = (d.objectifs||[]).map(function(o){
+        return Object.assign({}, o, {
+          id:      o.id      != null ? Number(o.id)      : o.id,
+          jeuneId: o.jeuneId != null ? Number(o.jeuneId) : o.jeuneId,
+          pts:     o.pts     != null ? Number(o.pts)     : 0,
+          creePar: o.creePar != null ? Number(o.creePar) : o.creePar,
+        });
+      });
+      var normEchanges = (d.echanges||[]).map(function(e){
+        return Object.assign({}, e, {
+          id:          e.id          != null ? Number(e.id)          : e.id,
+          jeuneId:     e.jeuneId     != null ? Number(e.jeuneId)     : e.jeuneId,
+          recompenseId:e.recompenseId!= null ? Number(e.recompenseId): e.recompenseId,
+          validePar:   e.validePar   != null ? Number(e.validePar)   : e.validePar,
+        });
+      });
       setUsers(normUsers);
-      setObjectifs(d.objectifs||[]);
+      setObjectifs(normObjectifs);
       setRecompenses(d.recompenses||[]);
-      setEchanges(d.echanges||[]);
+      setEchanges(normEchanges);
       setStructures(normStructures);
       setTickets(d.tickets||[]);
       setLogs(d.logs||[]);
