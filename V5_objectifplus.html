@@ -3922,7 +3922,8 @@ function App() {
   var [tickets,     setTickets]     = useState([]);
   var [logs,        setLogs]        = useState([]);
   var [dataLoaded,  setDataLoaded]  = useState(false);
-  var saveRef = useRef(null);
+  var saveRef     = useRef(null);
+  var loadOkRef   = useRef(false); // vrai seulement si le chargement initial a réussi
 
   useEffect(function(){
     apiGet("/api/data").then(function(d){
@@ -3971,13 +3972,16 @@ function App() {
       setStructures(normStructures);
       setTickets(d.tickets||[]);
       setLogs(d.logs||[]);
+      loadOkRef.current = true;
       setDataLoaded(true);
-    }).catch(function(){ setDataLoaded(true); });
+    }).catch(function(){ setDataLoaded(true); }); // loadOkRef reste false → auto-save bloqué
   }, []);
 
   // Sauvegarde automatique vers le serveur (debounce 800 ms)
+  // loadOkRef.current garantit qu'on ne sauvegarde jamais des données vides
+  // suite à un échec du chargement initial
   useEffect(function(){
-    if (!dataLoaded) return;
+    if (!dataLoaded || !loadOkRef.current) return;
     if (saveRef.current) clearTimeout(saveRef.current);
     saveRef.current = setTimeout(function(){
       apiPost("/api/data",{users:users,objectifs:objectifs,recompenses:recompenses,echanges:echanges,structures:structures,tickets:tickets});
