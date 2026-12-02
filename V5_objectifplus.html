@@ -3923,14 +3923,19 @@ function App() {
   var [logs,        setLogs]        = useState([]);
   var [dataLoaded,  setDataLoaded]  = useState(false);
   var saveRef     = useRef(null);
+  var pendingSaveRef = useRef(null); // sauvegarde en attente (envoyée tout de suite à la déconnexion)
   var loadOkRef   = useRef(false); // vrai seulement si le chargement initial a réussi
 
-  useEffect(function(){
+  // Charge les données depuis le serveur (au démarrage ET après chaque connexion)
+  function chargerDonnees() {
     apiGet("/api/data").then(function(d){
       // Si le serveur renvoie une erreur d'authentification, on nettoie la session
       if (d.error && (d.error.toLowerCase().includes("authentif") || d.error.toLowerCase().includes("token"))) {
         setToken(null); setCurrentUser(null); setDataLoaded(true); return;
       }
+      // Toute autre erreur : on n'active PAS la sauvegarde automatique
+      // (évite d'écraser la base avec des listes vides)
+      if (d.ok === false || d.error) { setDataLoaded(true); return; }
       // Normalise les IDs en nombres pour éviter les erreurs de comparaison stricte (=== )
       // quand structureId est stocké comme chaîne dans la base
       var normStructures = (d.structures||[]).map(function(s){
@@ -3975,7 +3980,8 @@ function App() {
       loadOkRef.current = true;
       setDataLoaded(true);
     }).catch(function(){ setDataLoaded(true); }); // loadOkRef reste false → auto-save bloqué
-  }, []);
+  }
+  useEffect(function(){ chargerDonnees(); }, []);
 
   // Sauvegarde automatique vers le serveur (debounce 800 ms)
   // loadOkRef.current garantit qu'on ne sauvegarde jamais des données vides
@@ -3983,9 +3989,12 @@ function App() {
   useEffect(function(){
     if (!dataLoaded || !loadOkRef.current) return;
     if (saveRef.current) clearTimeout(saveRef.current);
-    saveRef.current = setTimeout(function(){
+    var envoyer = function(){
+      saveRef.current = null; pendingSaveRef.current = null;
       apiPost("/api/data",{users:users,objectifs:objectifs,recompenses:recompenses,echanges:echanges,structures:structures,tickets:tickets});
-    }, 800);
+    };
+    pendingSaveRef.current = envoyer;
+    saveRef.current = setTimeout(envoyer, 800);
   }, [users, objectifs, recompenses, echanges, structures, tickets, dataLoaded]);
 
   // Restaure la session depuis le token local (survit aux F5 et fermetures d'onglet)
@@ -4026,8 +4035,20 @@ function App() {
     } else {
       setCurrentUser(u);
     }
+    // Les données ne sont accessibles qu'une fois connecté : on les charge maintenant
+    loadOkRef.current = false;
+    chargerDonnees();
   }
-  function handleLogout() { setToken(null); setCurrentUser(null); setForceMdp(null); }
+  function handleLogout() {
+    // Envoie tout de suite une modification encore en attente (le jeton est encore valide)
+    if (saveRef.current) clearTimeout(saveRef.current);
+    if (pendingSaveRef.current) pendingSaveRef.current();
+    // On bloque la sauvegarde AVANT de vider, puis on efface les données de la mémoire
+    loadOkRef.current = false;
+    setToken(null); setCurrentUser(null); setForceMdp(null);
+    setUsers([]); setObjectifs([]); setRecompenses([]); setEchanges([]);
+    setStructures([]); setTickets([]); setLogs([]);
+  }
 
   function submitForceMdp() {
     if(!forceMdp||forceMdp.newMdp.length<6){notify("Mot de passe trop court (6 car. min.)","error");return;}

@@ -4,7 +4,11 @@ backup_auto.py — Sauvegarde automatique Objectif+
 Ce script se connecte à l'application en production, télécharge toutes les
 données et les écrit dans un fichier JSON local.
 
+- Sauvegarde COMPLÈTE via /api/backup (compte super-administrateur requis) :
+  comptes avec mots de passe chiffrés, tickets et journal inclus → restaurable.
+  Repli sur /api/data (sauvegarde partielle, signalée dans le log) sinon.
 - Garde 7 backups datés (sauvegarde_objectifplus_AAAA-MM-JJ.json)
+- Copie chaque backup daté sur le NAS (30 jours conservés), si le NAS est joignable
 - Écrase aussi le fichier "dernier" (sauvegarde_objectifplus.json)
 - Alerte dans le log si le nombre d'objectifs chute brutalement
 
@@ -19,6 +23,7 @@ import urllib.error
 import os
 import sys
 import glob
+import shutil
 from datetime import datetime
 
 # ── Chemins ────────────────────────────────────────────────────────────────────
@@ -27,7 +32,9 @@ CONFIG_FILE   = os.path.join(BASE_DIR, "backup_config.json")
 BACKUP_FILE   = os.path.join(BASE_DIR, "sauvegarde_objectifplus.json")  # toujours le "dernier"
 LOG_FILE      = os.path.join(BASE_DIR, "backup.log")
 MAX_LOG_LINES = 200   # on garde les 200 dernières lignes de log
-MAX_BACKUPS   = 7     # nombre de backups datés à conserver
+MAX_BACKUPS   = 7     # nombre de backups datés à conserver sur ce PC
+MAX_BACKUPS_NAS = 30  # nombre de backups datés à conserver sur le NAS
+DOSSIER_NAS_DEFAUT = r"\\192.168.0.158\GED\SAUVEGARDES-APPLIS\objectifplus"
 
 
 # ── Utilitaires ────────────────────────────────────────────────────────────────
@@ -105,13 +112,23 @@ def main():
         sys.exit(1)
     log("✅ Authentification réussie.")
 
-    # 3. Téléchargement des données
-    log("📥 Téléchargement des données…")
-    data = api_call(f"{api_url}/api/data", "GET", token=token)
+    # 3. Téléchargement des données — sauvegarde complète en priorité
+    log("📥 Téléchargement des données (sauvegarde complète)…")
+    complete = True
+    full = api_call(f"{api_url}/api/backup", "GET", token=token)
+    if full.get("ok") and isinstance(full.get("data"), dict):
+        data = full["data"]
+    else:
+        complete = False
+        log(f"⚠️  Sauvegarde complète impossible ({full.get('error', 'réponse inattendue')}).")
+        log("   → Repli sur une sauvegarde PARTIELLE (sans mots de passe, tickets ni journal).")
+        log("   → Pour une sauvegarde complète, utilisez un compte super-administrateur dans backup_config.json.")
+        data = api_call(f"{api_url}/api/data", "GET", token=token)
 
     if "error" in data:
         log(f"❌ Erreur lors du téléchargement : {data['error']}")
         sys.exit(1)
+    data.pop("ok", None)
 
     # 4. Construction du fichier de sauvegarde
     now    = datetime.now()
@@ -120,6 +137,7 @@ def main():
         "date_sauvegarde": now.strftime("%d/%m/%Y"),
         "heure_sauvegarde": now.strftime("%H:%M:%S"),
         "source":          api_url,
+        "complete":        complete,
     }
     backup.update(data)   # ajoute users, objectifs, structures, etc.
 
@@ -160,13 +178,31 @@ def main():
         except Exception:
             pass
 
+    # 5e. Copie sur le NAS (2e emplacement, en cas de panne de ce PC)
+    dossier_nas = cfg.get("dossier_nas", DOSSIER_NAS_DEFAUT)
+    if dossier_nas:
+        try:
+            os.makedirs(dossier_nas, exist_ok=True)
+            shutil.copy2(dated_file, os.path.join(dossier_nas, os.path.basename(dated_file)))
+            nas_files = sorted(glob.glob(os.path.join(dossier_nas, "sauvegarde_objectifplus_????-??-??.json")))
+            for old in nas_files[:-MAX_BACKUPS_NAS]:
+                try:
+                    os.remove(old)
+                except Exception:
+                    pass
+            log(f"   🗄️  Copie NAS : {dossier_nas}")
+        except Exception as exc:
+            log(f"⚠️  Copie sur le NAS impossible ({exc}). La sauvegarde locale est faite.")
+
     # 6. Résumé
     taille_ko = round(os.path.getsize(BACKUP_FILE) / 1024, 1)
-    log(f"✅ Sauvegarde réussie !")
+    log(f"✅ Sauvegarde réussie ! ({'COMPLÈTE' if complete else 'PARTIELLE'})")
     log(f"   📁 Fichier  : {dated_file}")
     log(f"   👥 Comptes  : {nb_users} utilisateurs")
     log(f"   🎯 Objectifs: {nb_obj}")
     log(f"   🏛️  Structures: {nb_struct}")
+    if complete:
+        log(f"   🎫 Tickets  : {len(data.get('tickets', []))} · 📋 Journal : {len(data.get('logs', []))} entrées")
     log(f"   💾 Taille   : {taille_ko} Ko")
     log("────────────────────────────────────────────────────")
 

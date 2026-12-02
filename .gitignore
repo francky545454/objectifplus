@@ -25,5 +25,8 @@ Thumbs.db
 
 # Sauvegarde automatique (données locales — ne pas publier)
 sauvegarde_objectifplus.json
+sauvegarde_objectifplus_*.json
+sauvegarde_*.json
 backup_config.json
+.claude/settings.local.json
 backup.log
