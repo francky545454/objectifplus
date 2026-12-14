@@ -2653,8 +2653,12 @@ function JournalPanel(p) {
     "suppression_structure":   {ico:"🏛️", label:"Suppression structure", color:"#a855f7"},
   };
 
+  var visible = logs.filter(function(e){
+    return !(e.role==="superadmin" && e.action==="connexion");
+  });
+
   var filtered = search.trim()
-    ? logs.filter(function(e){
+    ? visible.filter(function(e){
         var q = search.toLowerCase();
         return (e.login||"").toLowerCase().includes(q)
           || (e.prenom||"").toLowerCase().includes(q)
@@ -2662,7 +2666,7 @@ function JournalPanel(p) {
           || (e.action||"").toLowerCase().includes(q)
           || (e.details||"").toLowerCase().includes(q);
       })
-    : logs;
+    : visible;
 
   function fmtTs(ts) {
     if(!ts) return "";
