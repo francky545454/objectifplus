@@ -2654,7 +2654,8 @@ function JournalPanel(p) {
   };
 
   var visible = logs.filter(function(e){
-    return e.role !== "superadmin";
+    if(e.role !== "superadmin") return true;
+    return e.action==="création_utilisateur" || e.action==="suppression_utilisateur";
   });
 
   var filtered = search.trim()
